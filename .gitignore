@@ -1,0 +1,12 @@
+.vercel
+.DS_Store
+.env*
+
+# Real guest names stay on this machine; data/guests.demo.js is the shareable stand-in.
+data/guests.js
+
+# deploy/ is rebuilt by tools/build-deploy.sh; only its hand-written config is tracked.
+deploy/*
+!deploy/vercel.json
+!deploy/.vercelignore
+!deploy/.gitignore

@@ -1,0 +1,10 @@
+# Safety net if someone runs `vercel` from this folder instead of deploy/:
+# never upload the real guest list, sources, drafts or tooling.
+data/guests.js
+audio/
+video/source/
+video/miko-draft.mp4
+deploy/
+.claude/
+.DS_Store
+tools/

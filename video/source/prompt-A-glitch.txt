@@ -1,0 +1,11 @@
+Clip A — 15 seconds, 16:9, one continuous shot, locked-off camera facing a giant LED screen straight on. The first frame is the start image: a soft pastel "LUCKY DRAW" game board.
+
+The whole clip is a slowly escalating signal failure in exactly the style of the reference video: heavy datamosh / analog breakdown, the picture breaking into thick horizontal smeared bands, pixel-sorted streaks and blocky compression artefacts in crimson red and teal-cyan on a near-black background, grey static slabs, rows of the image sliding sideways, brief full-frame white flashes, moments of total black between bursts.
+
+0–4s: Small, rare hiccups: the board stutters, a few thin red and teal bands slide across it, it snaps back to normal, then a longer hiccup. Uneasy.
+4–9s: The glitches get longer and closer together: the board melts into red and teal smears, colours drain, white flashes, drops to black for a moment, comes back more corrupted each time; the pastel board is barely recognisable.
+9–13s: Total breakdown: violent fast datamosh, the image is fully destroyed into red, teal and grey bands, strobing black and white flashes, the frame shakes. For a split second, deep in the static, a pair of glowing blue angry eyes flickers and vanishes.
+13–15s: The signal dies: everything collapses into dark grey static with faint red scanlines, almost black, nearly still, and holds there.
+
+No characters fully visible, no text, no music.
+Sound: harsh digital glitch noise, buzzing, signal dropouts and crackles that grow from quiet hiccups to a loud chaotic roar, then cut to a low hum. Hidden inside the static, faint distorted mischievous giggles, getting closer.

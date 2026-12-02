@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jankenpon Live</title>
+<!-- fonts are self-hosted (fonts/ + css/fonts.css) so the show looks right without internet -->
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="viewport">
+  <div id="stage">
+    <!-- ===== Background ===== -->
+    <div class="bg-soft"></div>
+    <div class="bg-grid"></div>
+    <div class="bg-horizon"></div>
+    <canvas id="particles" width="1920" height="1080"></canvas>
+    <canvas id="confetti" width="1920" height="1080"></canvas>
+    <div class="bg-vignette"></div>
+
+    <!-- ===== HUD ===== -->
+    <div class="hud">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <div class="hud-live"><span class="dot"></span>LIVE</div>
+      <div class="hud-game"><span id="gameNo">GAME 01</span> · JANKENPON</div>
+      <div class="hud-time"><small>TIME</small><b id="clock">00:00</b></div>
+      <div class="side side-l">じゃんけんぽん</div>
+      <div class="side side-r">一発勝負</div>
+    </div>
+
+    <!-- ===== Scene: Intro ===== -->
+    <section class="scene" id="s-intro">
+      <div class="intro-fan">
+        <div class="hcard hc-rock"  data-hand="rock"></div>
+        <div class="hcard hc-scis"  data-hand="scissors"></div>
+        <div class="hcard hc-paper" data-hand="paper"></div>
+      </div>
+      <div class="intro-tag">LIVE ON STAGE · ONE GAME · ONE WINNER</div>
+      <h1 class="intro-jp neon-outline">じゃんけんぽん</h1>
+      <div class="intro-en neon-text">JANKENPON</div>
+      <div class="intro-line"></div>
+    </section>
+
+    <!-- ===== Scene: Player Select ===== -->
+    <section class="scene" id="s-select">
+      <div class="title-block">
+        <div class="title neon-text">PLAYER SELECT</div>
+        <div class="title-jp">参加者 抽選</div>
+      </div>
+      <div class="pick-row">
+        <div class="pcard" id="pc0">
+          <div class="spot"></div>
+          <div class="pcard-inner">
+            <div class="emblem">拳</div>
+            <div class="avatar"><div class="head">?</div><div class="body"></div></div>
+            <div class="pnum">No.---</div>
+            <div class="pname"></div>
+            <div class="plabel"><small>SELECTED</small><b>PLAYER 01</b></div>
+          </div>
+        </div>
+        <div class="vs">VS</div>
+        <div class="pcard" id="pc1">
+          <div class="spot"></div>
+          <div class="pcard-inner">
+            <div class="emblem">拳</div>
+            <div class="avatar"><div class="head">?</div><div class="body"></div></div>
+            <div class="pnum">No.---</div>
+            <div class="pname"></div>
+            <div class="plabel"><small>SELECTED</small><b>PLAYER 02</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="to-stage">ステージへ · TO THE STAGE</div>
+      <div class="pool-info" id="poolInfo"></div>
+    </section>
+
+    <!-- ===== Scene: Rules ===== -->
+    <section class="scene" id="s-rules">
+      <div class="title-block">
+        <div class="title neon-text">RULES</div>
+        <div class="title-jp">ルール</div>
+      </div>
+      <div class="rules-kanji neon-outline">三本勝負</div>
+      <div class="rules-divider"></div>
+      <div class="rules-main">
+        <div class="bo3">BEST OF 3</div>
+        <div class="rounds">
+          <div class="rnd r1"><i>1</i><span class="win">WIN</span><small>ROUND 1</small></div>
+          <div class="rnd r2"><i>2</i><span class="win">WIN</span><small>ROUND 2</small></div>
+          <div class="rnd r3"><i>3</i><small>ROUND 3</small></div>
+        </div>
+        <div class="first2">FIRST TO 2 WINS</div>
+        <div class="first2-jp">二本先取</div>
+      </div>
+    </section>
+
+    <!-- ===== Scene: Hands ===== -->
+    <section class="scene" id="s-hands">
+      <div class="hands-row">
+        <div class="hcard big hc-rock"  data-hand="rock"></div>
+        <div class="hcard big hc-paper" data-hand="paper"></div>
+        <div class="hcard big hc-scis"  data-hand="scissors"></div>
+      </div>
+    </section>
+
+    <!-- ===== Scene: Ready ===== -->
+    <section class="scene" id="s-ready">
+      <div class="ready-wrap">
+        <div class="ready-q">ARE YOU READY?</div>
+        <div class="ready-bar"><i></i></div>
+        <div class="ready-n" id="readyN">3</div>
+      </div>
+      <div class="start-wrap">
+        <div class="shobu">勝負</div>
+        <div class="gstart">GAME START</div>
+        <div class="gstart-sub">JANKENPON · LIVE ON STAGE</div>
+      </div>
+    </section>
+
+    <!-- ===== Scene: Match ===== -->
+    <section class="scene" id="s-match">
+      <div class="title-block">
+        <div class="title neon-text" id="roundTitle">ROUND 1</div>
+        <div class="title-jp">三本勝負 · 二本先取</div>
+      </div>
+      <div class="match-row">
+        <div class="mside" id="ms0">
+          <div class="mtag">PLAYER 01</div>
+          <div class="mname"></div>
+          <div class="mnum"></div>
+          <div class="mdots"><i></i><i></i></div>
+          <button class="mwin" data-p="0">THẮNG <kbd>1</kbd></button>
+        </div>
+        <div class="mcenter">
+          <div class="jkp-hands">
+            <div class="hcard mini hc-rock"  data-hand="rock"></div>
+            <div class="hcard mini hc-paper" data-hand="paper"></div>
+            <div class="hcard mini hc-scis"  data-hand="scissors"></div>
+          </div>
+          <div class="rays"></div>
+          <div class="jkp-word" id="jkpWord"></div>
+          <div class="jkp-sub" id="jkpSub"></div>
+          <div class="round-result" id="roundResult"></div>
+          <button class="mdraw">HOÀ (あいこ) <kbd>0</kbd></button>
+        </div>
+        <div class="mside" id="ms1">
+          <div class="mtag">PLAYER 02</div>
+          <div class="mname"></div>
+          <div class="mnum"></div>
+          <div class="mdots"><i></i><i></i></div>
+          <button class="mwin" data-p="1">THẮNG <kbd>2</kbd></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Scene: Winner ===== -->
+    <section class="scene" id="s-winner">
+      <div class="w-top">THE WINNER TAKES HOME</div>
+      <div class="w-rays"></div>
+      <div class="w-side w-l">特別賞</div>
+      <div class="w-side w-r">勝者へ</div>
+      <div class="gift">
+        <div class="lid"><div class="bow"><i></i><i></i></div></div>
+        <div class="box"><div class="ribbon"></div></div>
+        <div class="burst"></div>
+      </div>
+      <div class="w-info">
+        <div class="w-label">WINNER · 優勝</div>
+        <div class="w-name" id="wName"></div>
+        <div class="w-num" id="wNum"></div>
+        <div class="w-gift">SPECIAL GIFT</div>
+      </div>
+    </section>
+
+    <!-- ===== Small Gift: intro ===== -->
+    <section class="scene" id="s-gintro">
+      <div class="gi-boxes" id="giBoxes"></div>
+      <div class="gi-jp">ラッキードロー</div>
+      <div class="gi-title">LUCKY DRAW</div>
+      <div class="gi-tag" id="giTag">15 GIFTS · 15 LUCKY PEOPLE</div>
+    </section>
+
+    <!-- ===== Small Gift: board ===== -->
+    <section class="scene" id="s-gboard">
+      <div class="title-block">
+        <div class="title gift-title">LUCKY DRAW</div>
+        <div class="title-jp">福引 · <span id="gLeft">15 / 15 GIFTS LEFT</span></div>
+      </div>
+      <div class="gboard" id="gBoard"></div>
+      <div class="gdraw" id="gDraw">
+        <div class="gd-label"><small>NOW DRAWING</small><b>抽選</b></div>
+        <div class="gd-main">
+          <div class="gd-name" id="gdName">Nhấn Space để quay quà</div>
+          <div class="gd-num" id="gdNum"></div>
+        </div>
+        <div class="gd-slot"><small>GIFT</small><b id="gdSlot">01</b></div>
+      </div>
+    </section>
+
+    <!-- ===== Overlays ===== -->
+    <div class="subtitle" id="subtitle"><span></span></div>
+    <div class="slash" id="slash"></div>
+    <div class="flash" id="flash"></div>
+    <div class="blackout" id="blackout"><i></i></div>
+    <!-- preload switches to "auto" when the Lucky Draw board opens (see enter.gboard in js/app.js) -->
+    <video id="mikoClipA" class="miko-clip" src="video/miko-a.mp4" preload="metadata" playsinline></video>
+    <video id="mikoClipB" class="miko-clip" src="video/miko-b.mp4" preload="metadata" playsinline></video>
+    <video id="mikoClipC" class="miko-clip" src="video/datamosh.mp4" preload="metadata" playsinline></video>
+    <video id="mikoClipD" class="miko-clip" src="video/jankenpon-intro.mp4" preload="metadata" playsinline></video>
+    <div class="hint" id="hint"></div>
+  </div>
+</div>
+
+<!-- ===== Operator control bar ===== -->
+<div id="controls">
+  <button data-cmd="prev" title="Cảnh trước (←)" aria-label="Cảnh trước">◀</button>
+  <button data-cmd="action" class="primary" id="actionBtn">TIẾP</button>
+  <button data-cmd="next" title="Cảnh sau (→)" aria-label="Cảnh sau">▶</button>
+  <span class="sep"></span>
+  <button data-cmd="respin" id="respinBtn" title="Người vắng mặt: quay lại (Backspace)">↻ Quay lại</button>
+  <button data-cmd="newgame" id="newGameBtn" title="Ván mới (N)">Ván mới</button>
+  <span class="sep"></span>
+  <button data-cmd="mode" id="modeBtn" title="Chuyển game (G)">🎁 Lucky Draw</button>
+  <span class="sep"></span>
+  <button data-cmd="mute" id="muteBtn" title="Âm thanh (M)" aria-label="Bật / tắt âm thanh">🔊</button>
+  <button data-cmd="full" title="Toàn màn hình (F)" aria-label="Toàn màn hình">⛶</button>
+  <button data-cmd="settings" title="Danh sách khách mời (S)">⚙ Danh sách</button>
+</div>
+
+<!-- ===== Settings panel ===== -->
+<div id="settings" hidden>
+  <div class="panel">
+    <header>
+      <h2>Danh sách khách mời</h2>
+      <button data-cmd="settings" class="x" aria-label="Đóng">✕</button>
+    </header>
+    <div class="cols">
+      <div class="col">
+        <p class="help">Mỗi dòng một người. Có thể ghi kèm số: <code>083, Nguyễn Văn A</code> hoặc chỉ tên. Phân cách bằng dấu phẩy, tab hoặc <code>|</code>. Cột thứ ba (nếu có) là ghi chú, ví dụ phòng ban.</p>
+        <textarea id="guestText" spellcheck="false"></textarea>
+        <div class="row">
+          <label class="file">Nhập file .txt / .csv<input type="file" id="guestFile" accept=".txt,.csv,.tsv,text/plain"></label>
+          <button id="applyGuests" class="primary">Lưu danh sách</button>
+          <button id="loadDefault">Nạp lại từ data/guests.js</button>
+        </div>
+      </div>
+      <div class="col">
+        <div class="stats" id="stats"></div>
+        <label class="opt"><input type="checkbox" id="optExclude" checked> Người đã lên chơi không bị quay trúng nữa</label>
+        <p class="help" style="margin-top:8px">Người đã trúng Lucky Draw luôn được loại khỏi Jankenpon.</p>
+        <label class="opt"><input type="checkbox" id="optRules"> Hiện cảnh luật chơi và Búa–Bao–Kéo</label>
+        <div class="row">
+          <button id="resetPlayed">Cho tất cả quay lại từ đầu</button>
+          <button id="clearHistory">Xoá lịch sử</button>
+        </div>
+        <h3>Lịch sử Jankenpon</h3>
+        <ol id="history"></ol>
+        <h3>Lucky Draw</h3>
+        <label class="opt" for="optGiftCount">Số phần quà
+          <input type="number" id="optGiftCount" min="1" max="60" value="3" class="num">
+        </label>
+        <div class="row">
+          <button id="resetGift">Làm lại bảng Lucky Draw</button>
+        </div>
+        <h3>Phím tắt</h3>
+        <ul class="keys">
+          <li><kbd>Space</kbd> quay tên / tiếp tục / じゃんけんぽん</li>
+          <li><kbd>1</kbd> <kbd>2</kbd> người thắng hiệp · <kbd>0</kbd> hoà · <kbd>U</kbd> huỷ hiệp vừa ghi</li>
+          <li><kbd>Backspace</kbd> người vắng mặt, quay lại thẻ vừa trúng</li>
+          <li><kbd>←</kbd> <kbd>→</kbd> chuyển cảnh · <kbd>N</kbd> ván mới</li>
+          <li>Lucky Draw: quay tên xong, bấm vào hộp quà người trúng chọn, hoặc gõ số hộp rồi <kbd>Enter</kbd></li>
+          <li><kbd>G</kbd> chuyển giữa Jankenpon và Lucky Draw</li>
+          <li><kbd>F</kbd> toàn màn hình · <kbd>M</kbd> tắt tiếng · <kbd>H</kbd> ẩn gợi ý · <kbd>S</kbd> bảng này</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="ask" hidden>
+  <div class="ask-box" role="dialog" aria-modal="true" aria-labelledby="askMsg">
+    <p id="askMsg"></p>
+    <div class="row">
+      <button id="askNo">Huỷ</button>
+      <button id="askYes" class="primary">Đồng ý</button>
+    </div>
+  </div>
+</div>
+
+<!-- cache-busting query so an edited guest list is always picked up -->
+<script>document.write('<script src="data/guests.js?t=' + Date.now() + '"><\/script>')</script>
+<script src="js/music.js"></script>
+<script src="js/jkp-track.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
