@@ -301,7 +301,7 @@ let played = new Set(store.get('played', []));
 // No-shows drawn for Jankenpon: always left out, whatever the "exclude" option says (like giftAbsent for Small Gift).
 let absent = new Set(store.get('absent', []));
 let history = store.get('history', []);
-const opts = Object.assign({ exclude: true, rules: false, hints: true, giftCount: 3 }, store.get('opts', {}));
+const opts = Object.assign({ exclude: true, rules: false, hints: true, giftCount: 15 }, store.get('opts', {}));
 delete opts.fixedP2; // left over from a removed "pinned Player 02" test setting
 let gameNo = store.get('gameNo', 1);
 // Small Gift has its own pool: winners and absentees of this game only.
