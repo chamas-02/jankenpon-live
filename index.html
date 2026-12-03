@@ -295,7 +295,8 @@
 <!-- cache-busting query so an edited guest list is always picked up -->
 <script>document.write('<script src="data/guests.js?t=' + Date.now() + '"><\/script>')</script>
 <script src="js/music.js"></script>
-<script src="js/jkp-track.js"></script>
 <script src="js/app.js"></script>
+<!-- 2.9 MB of music: loaded in the background so the page does not wait for it -->
+<script src="js/jkp-track.js" async onload="dispatchEvent(new Event('jkptrack'))"></script>
 </body>
 </html>

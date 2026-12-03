@@ -10,4 +10,3 @@ deploy/*
 !deploy/vercel.json
 !deploy/.vercelignore
 !deploy/.gitignore
-!deploy/middleware.js

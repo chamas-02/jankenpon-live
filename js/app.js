@@ -122,9 +122,28 @@ const music = (() => {
   let master = null, on = false, buffer = null, rendering = false;
   let t0 = 0, src = null;                         // song start time, looping buffer source
   let timer = null, groove = null, liveGain = null; // live synth, only while the buffer is not ready
+  // The rendered groove is kept in IndexedDB, keyed by the synth's source, so the few seconds of rendering
+  // (one busy CPU core) happen once per browser instead of on every page load.
+  const KEY = (() => { let h = 0; for (const ch of String(window.LuckyMusic && LuckyMusic.create) + RATE) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'groove:' + h; })();
+  const db = () => new Promise((res, rej) => {
+    const r = indexedDB.open('jkp-cache', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('audio');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const cacheGet = () => db().then(d => new Promise((res, rej) => { const q = d.transaction('audio').objectStore('audio').get(KEY); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+  const cachePut = data => db().then(d => { const st = d.transaction('audio', 'readwrite').objectStore('audio'); st.clear(); st.put(data, KEY); }).catch(() => {});
+  const ready = b => { buffer = b; if (on && timer) swap(); };
   function render() {
+    if (buffer || rendering || !window.LuckyMusic) return;
+    rendering = true;
+    cacheGet().then(data => {
+      if (!(data instanceof Float32Array) || data.length !== RATE * LOOP * 3) throw 0;
+      const b = new AudioBuffer({ length: data.length, sampleRate: RATE }); b.copyToChannel(data, 0); ready(b);
+    }).catch(renderNow);
+  }
+  function renderNow() {
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (buffer || rendering || !window.LuckyMusic || !Offline) return;
+    if (!Offline) return;
     try {
       const off = new Offline(1, RATE * LOOP * 3, RATE);
       LuckyMusic.create(off, off.destination, 0).tick(LOOP * 3);
@@ -133,8 +152,7 @@ const music = (() => {
       let leaving = false;
       addEventListener('pagehide', () => { leaving = true; });
       for (let t = 1; t < LOOP * 3; t++) off.suspend(t).then(() => { if (!leaving) off.resume(); });
-      rendering = true;
-      off.startRendering().then(b => { buffer = b; if (on && timer) swap(); }).catch(() => {});
+      off.startRendering().then(b => { ready(b); cachePut(b.getChannelData(0).slice()); }).catch(() => {});
     } catch { /* no offline rendering: the live synth keeps playing */ }
   }
   // where the song is at time t: the opening loop once, then loops 1–2 round and round
@@ -527,7 +545,7 @@ function renderSelect() {
   $('#poolInfo').textContent = `${left} / ${guests.length} KHÁCH MỜI`;
 }
 function selectHint() {
-  if (cur.players[0] && cur.players[1]) hint('<kbd>Space</kbd> tiếp tục · <kbd>Backspace</kbd> người vắng, quay lại');
+  if (cur.players[0] && cur.players[1]) hint('<kbd>Space</kbd> tiếp tục · <kbd>Backspace</kbd> Player 02 vắng, quay lại · bấm vào thẻ để đổi người đó');
   else hint(`<kbd>Space</kbd> quay tên Player 0${cur.players[0] ? 2 : 1}`);
 }
 function spin(i) {
@@ -571,11 +589,14 @@ function spin(i) {
   tickFn();
   updateUI();
 }
-function respin() {
+// Mark a drawn player absent and draw someone else for that seat.
+// Backspace passes no seat: it takes the player drawn last. Clicking a card passes that card's seat.
+function respin(seat) {
   if (cur.busy || cur.scene !== 'select') return;
-  const i = cur.players[1] ? 1 : cur.players[0] ? 0 : -1;
+  const i = seat != null ? seat : cur.players[1] ? 1 : cur.players[0] ? 0 : -1;
   if (i < 0) { spin(0); return; }
   const p = cur.players[i];
+  if (!p) { spin(i); return; }
   absent.add(p.id); save();
   toast(`Bỏ qua ${p.name} (vắng mặt), đang quay lại…`);
   cur.players[i] = null;
@@ -583,7 +604,14 @@ function respin() {
   spin(i);
 }
 function commitPlayers() { cur.players.forEach(p => p && played.add(p.id)); save(); }
-$$('.pcard').forEach((c, i) => c.addEventListener('click', () => { if (cur.scene === 'select' && !cur.players[i]) spin(i); }));
+$$('.pcard').forEach((c, i) => c.addEventListener('click', async () => {
+  if (cur.scene !== 'select' || cur.busy) return;
+  const p = cur.players[i];
+  if (!p) { spin(i); return; }
+  // A drawn player's card: the only way to replace Player 01 once both are on stage.
+  if (!await ask(`${p.name} vắng mặt? Quay người khác cho Player 0${i + 1}.`)) return;
+  if (cur.scene === 'select' && !cur.busy && cur.players[i] === p) respin(i);
+}));
 
 /* ======================= Match ======================= */
 function renderMatch() {
@@ -1032,6 +1060,7 @@ $('#optGiftCount').addEventListener('change', e => {
   const filled = giftSlots.filter(Boolean).length;
   if (!(v >= 1 && v <= 60)) { e.target.value = opts.giftCount; toast('Số phần quà phải từ 1 đến 60.'); return; }
   if (giftSlots.slice(v).some(Boolean)) { e.target.value = opts.giftCount; toast(`Đã trao ${filled} phần quà, không giảm xuống ${v} được. Hãy làm lại bảng trước.`); return; }
+  if (giftPending && v <= giftSlots.slice(0, v).filter(Boolean).length) { e.target.value = opts.giftCount; toast(`${giftPending.name} đang chờ chọn hộp quà, không giảm xuống ${v} được.`); return; }
   opts.giftCount = v; giftSlots = giftSlots.slice(0, v); giftOrder = giftOrder.filter(i => i < v); save(); renderStats();
   if (cur.scene === 'gboard' || cur.scene === 'gintro') goto(cur.scene, false);
   toast(`Lucky Draw: ${v} phần quà.`);
@@ -1055,6 +1084,8 @@ const cmds = {
   mute: () => { muted = !muted; store.set('muted', muted); $$('.miko-clip').forEach(v => { v.muted = muted; }); updateUI(); syncMusic(); },
   full: fullscreen, settings: () => openSettings(),
 };
+// js/jkp-track.js loads in the background so the page starts without waiting for it.
+addEventListener('jkptrack', () => { if (actx) jkpMusic.resume(); });
 // Any click or tap unlocks audio (browsers block sound until the first user gesture).
 addEventListener('pointerdown', () => { ac(); jkpMusic.resume(); }, true);
 document.addEventListener('click', e => {
