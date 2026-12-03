@@ -110,27 +110,72 @@ const sfxSoft = {
 
 
 /* ======================= Lucky Draw music =======================
-   The groove itself lives in js/music.js. This controller plays it only on the Lucky Draw scenes,
-   through one master gain so it can fade in/out and duck under the name draw and the finale. */
+   The groove itself lives in js/music.js. Synthesizing it live keeps hundreds of oscillators and a 25 ms
+   scheduler running for as long as the board is up, so it is also rendered once into an audio buffer in the
+   background (a few seconds, off the main thread). Until that is ready the live synth plays; then the buffer
+   takes over at the same place in the song with a short crossfade, and from then on it is just a looped sample.
+   Three 16 s loops are rendered: loop 0 is the opening, loops 1–2 (the hook moves up an octave every other
+   time) are the part that repeats.
+   One master gain lets it fade in/out and duck under the name draw and the finale. */
 const music = (() => {
-  const VOL = .3;
-  let master = null, timer = null, on = false;
+  const VOL = .3, LOOP = 16, RATE = 44100;
+  let master = null, on = false, buffer = null, rendering = false;
+  let t0 = 0, src = null;                         // song start time, looping buffer source
+  let timer = null, groove = null, liveGain = null; // live synth, only while the buffer is not ready
+  function render() {
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (buffer || rendering || !window.LuckyMusic || !Offline) return;
+    try {
+      const off = new Offline(1, RATE * LOOP * 3, RATE);
+      LuckyMusic.create(off, off.destination, 0).tick(LOOP * 3);
+      // Rendered in 1 s slices that stop when the page is left: the browser waits for a running render before it
+      // lets go of the page, so without this a reload during the render would hang for several seconds.
+      let leaving = false;
+      addEventListener('pagehide', () => { leaving = true; });
+      for (let t = 1; t < LOOP * 3; t++) off.suspend(t).then(() => { if (!leaving) off.resume(); });
+      rendering = true;
+      off.startRendering().then(b => { buffer = b; if (on && timer) swap(); }).catch(() => {});
+    } catch { /* no offline rendering: the live synth keeps playing */ }
+  }
+  // where the song is at time t: the opening loop once, then loops 1–2 round and round
+  const offsetAt = t => { const e = Math.max(0, t - t0); return e < LOOP * 3 ? e : LOOP + (e - LOOP) % (LOOP * 2); };
+  function playBuffer(at, fadeIn) {
+    const a = actx, g = a.createGain();
+    src = a.createBufferSource(); src.buffer = buffer; src.loop = true; src.loopStart = LOOP; src.loopEnd = LOOP * 3;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + fadeIn);
+    src.connect(g).connect(master); src.start(at, offsetAt(at));
+  }
+  function stopLive() { clearInterval(timer); timer = null; groove = null; }
+  // live synth → rendered buffer: both are the same song at the same position, so a 40 ms crossfade is inaudible
+  function swap() {
+    const at = Math.max(actx.currentTime + .25, t0 + .05), lg = liveGain;
+    groove.tick(at + .06); stopLive();
+    lg.gain.setValueAtTime(1, at); lg.gain.linearRampToValueAtTime(0, at + .04);
+    setTimeout(() => lg.disconnect(), 2000);
+    playBuffer(at, .04);
+  }
   return {
+    prepare: render,
     start() {
       if (on || muted || !window.LuckyMusic) return;
       const a = ac(); if (!a) return;
       on = true;
       master = a.createGain(); master.connect(a.destination);
       master.gain.setValueAtTime(.0001, a.currentTime); master.gain.exponentialRampToValueAtTime(VOL, a.currentTime + 1.5);
-      const groove = LuckyMusic.create(a, master, a.currentTime + .1);
-      const tick = () => groove.tick(a.currentTime + .2);
+      t0 = a.currentTime + .1;
+      if (buffer) { playBuffer(t0, .005); return; }
+      liveGain = a.createGain(); liveGain.connect(master);
+      groove = LuckyMusic.create(a, liveGain, t0);
+      const g = groove, tick = () => g.tick(a.currentTime + .2);
       timer = setInterval(tick, 25); tick();
+      render();
     },
     stop(fade = .8) {
       if (!on) return;
-      on = false; clearInterval(timer);
+      on = false; stopLive();
       const g = master, t = actx.currentTime;
       g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade);
+      if (src) { src.stop(t + fade + .05); src = null; }
       setTimeout(() => g.disconnect(), fade * 1000 + 400);
     },
     duck(down) {
@@ -929,6 +974,8 @@ function ask(msg) {
 /* ======================= Settings panel ======================= */
 const panel = $('#settings');
 function openSettings(open = panel.hidden) {
+  // Changing the guest list or the gift count under a running draw would leave the board out of step with it.
+  if (open && cur.busy) { toast('Đang quay, chờ xong rồi mở cài đặt nhé.'); return; }
   panel.hidden = !open;
   if (open) {
     $('#guestText').value = guestText.trim();
@@ -1019,6 +1066,7 @@ document.addEventListener('keydown', e => {
   if (!panel.hidden) { if (e.key === 'Escape') openSettings(false); return; }
   if (clipEnd) { if (e.key === 'Escape') clipEnd(); e.preventDefault(); return; } // Miko's clip is playing
   if (e.target.matches('input, textarea')) return;
+  if (e.repeat) return; // a held key must not run through scenes or mark several people absent
   ac(); jkpMusic.resume();
   const k = e.key;
   if (k === ' ' || k === 'Enter') { e.preventDefault(); action(); }
@@ -1131,6 +1179,7 @@ requestAnimationFrame(frame);
 
 /* ======================= Boot ======================= */
 updateUI();
+if (mode === 'gift') music.prepare();
 goto(order()[0], false);
 if (!guests.length) toast('Chưa có danh sách khách mời. Nhấn S để thêm.');
 })();

@@ -166,7 +166,8 @@ function loginPage(error, next) {
 
 // Only allow same-site relative redirects after login.
 function safeNext(value) {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : '/';
+  // Browsers read a backslash as "/", so "/\evil.com" would leave the site just like "//evil.com".
+  return typeof value === 'string' && /^\/(?![\/\\])/.test(value) && !value.includes('\\') ? value : '/';
 }
 
 export default async function middleware(request) {
@@ -188,7 +189,8 @@ export default async function middleware(request) {
 
   if (url.pathname === '/login') {
     if (request.method === 'POST') {
-      const form = await request.formData();
+      let form;
+      try { form = await request.formData(); } catch { return loginPage(true, '/'); } // not a form post
       const given = String(form.get('password') || '');
       const next = safeNext(form.get('next'));
       if (safeEqual(await tokenFor(given), expected)) {
