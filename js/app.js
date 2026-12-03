@@ -1072,12 +1072,28 @@ function confettiRain() {
     for (let i = 0; i < 4; i++) bits.push({ x: Math.random() * 1920, y: -20, vx: (Math.random() - .5) * 2, vy: Math.random() * 2 + 2, g: .04, r: Math.random() * 6 + 3, rot: Math.random() * 6, vr: (Math.random() - .5) * .2, life: 1, decay: .003, ...piece(.7, '#ffd76a', '#ff6b81') });
   }, 80);
 }
-function frame() {
+// Neon glow drawn once into a small sprite: drawImage is far cheaper than shadowBlur on every dot.
+const glowDot = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'), grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grd.addColorStop(0, 'rgba(255,60,85,.9)'); grd.addColorStop(.35, 'rgba(255,31,61,.45)'); grd.addColorStop(1, 'rgba(255,31,61,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 32, 32); return c;
+})();
+// Frame pacing: the dust is slow, so ~30fps is plenty; confetti gets ~60fps while it is flying.
+// Motion is scaled by elapsed time, so speeds look the same on 60Hz and 120Hz screens.
+let lastFrame = 0, confettiDrawn = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (cur.scene !== 'winner' && cur.scene !== 'gboard') bits = [];
+  const busy = bits.length > 0;
+  if (now - lastFrame < (busy ? 15 : 32)) return;
+  const dt = lastFrame ? Math.min(4, (now - lastFrame) / 16.67) : 1;
+  lastFrame = now;
+
   pc.clearRect(0, 0, 1920, 1080);
   const soft = mode === 'gift';
   // power cut freezes the dust; the final round slows it right down
-  const frozen = stage.classList.contains('tapestop'), pace = document.body.classList.contains('final') ? .3 : 1;
-  pc.shadowColor = '#ff1f3d'; pc.shadowBlur = soft ? 0 : 8;
+  const frozen = stage.classList.contains('tapestop'), pace = (document.body.classList.contains('final') ? .3 : 1) * dt;
   for (const d of dust) {
     if (!frozen) { d.y -= d.v * pace; d.a += d.s * pace; if (d.y < -10) { d.y = 1090; d.x = Math.random() * 1920; } }
     const o = .25 + Math.abs(Math.sin(d.a)) * .55;
@@ -1086,22 +1102,30 @@ function frame() {
       pc.globalAlpha = o * .55; pc.fillStyle = PASTEL[d.k];
       pc.beginPath(); pc.arc(d.x + Math.sin(d.a) * 12, d.y, d.r * 4, 0, 7); pc.fill();
     } else {
-      pc.globalAlpha = 1; pc.fillStyle = `rgba(255,60,85,${o})`;
+      const R = d.r + 7;
+      pc.globalAlpha = o * .6; pc.drawImage(glowDot, d.x - R, d.y - R, R * 2, R * 2);
+      pc.fillStyle = `rgba(255,60,85,${o})`;
       pc.beginPath(); pc.arc(d.x, d.y, d.r, 0, 7); pc.fill();
     }
   }
   pc.globalAlpha = 1;
+
+  if (!busy && !confettiDrawn) return; // nothing on the confetti layer: skip clearing it
   cc.clearRect(0, 0, 1920, 1080);
-  if (cur.scene !== 'winner' && cur.scene !== 'gboard') bits = [];
   bits = bits.filter(b => b.life > 0 && b.y < 1120);
+  const drag = Math.pow(.99, dt);
   for (const b of bits) {
-    b.vy += b.g; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.rot += b.vr; b.life -= b.decay;
-    cc.save(); cc.globalAlpha = Math.max(0, Math.min(1, b.life * 1.5)); cc.translate(b.x, b.y); cc.rotate(b.rot);
-    cc.fillStyle = b.c; cc.shadowColor = b.c; cc.shadowBlur = b.glow ? 10 : 0;
-    if (b.round) { cc.beginPath(); cc.arc(0, 0, b.r * .55, 0, 7); cc.fill(); } else cc.fillRect(-b.r / 2, -b.r / 4, b.r, b.r / 2);
-    cc.restore();
+    b.vy += b.g * dt; b.vx *= drag; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt; b.life -= b.decay * dt;
+    const a = Math.max(0, Math.min(1, b.life * 1.5));
+    cc.setTransform(1, 0, 0, 1, b.x, b.y); cc.rotate(b.rot); cc.fillStyle = b.c;
+    if (b.round) { cc.globalAlpha = a; cc.beginPath(); cc.arc(0, 0, b.r * .55, 0, 7); cc.fill(); }
+    else {
+      if (b.glow) { cc.globalAlpha = a * .3; cc.fillRect(-b.r * .8, -b.r * .55, b.r * 1.6, b.r * 1.1); } // cheap halo instead of shadowBlur
+      cc.globalAlpha = a; cc.fillRect(-b.r / 2, -b.r / 4, b.r, b.r / 2);
+    }
   }
-  requestAnimationFrame(frame);
+  cc.setTransform(1, 0, 0, 1, 0, 0); cc.globalAlpha = 1;
+  confettiDrawn = bits.length > 0;
 }
 requestAnimationFrame(frame);
 

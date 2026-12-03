@@ -54,7 +54,8 @@ button { font-family: inherit; }
 #stage::after { /* scanlines */
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 41;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 3px);
-  mix-blend-mode: multiply;
+  /* plain alpha, no mix-blend-mode: a blend here made the GPU re-blend the whole stage every frame */
+  will-change: transform;
 }
 
 /* ================= Neon helpers ================= */
@@ -624,7 +625,8 @@ body.gift .flash.go { animation: flashSoft .6s ease-out; }
 #stage.tapestop * { animation-play-state: paused !important; }
 .blackout { position: absolute; inset: 0; z-index: 47; background: #000; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .blackout.on { opacity: 1; transition: none; }
-.blackout i { position: absolute; left: 96px; top: 91px; width: 12px; height: 12px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); animation: blink 1.2s infinite; }
+.blackout i { position: absolute; left: 96px; top: 91px; width: 12px; height: 12px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); }
+.blackout.on i { animation: blink 1.2s infinite; }
 
 /* final round (1–1): stage closes in, horizon pulses like a heartbeat, words land heavier */
 .bg-vignette { transition: opacity .9s, box-shadow 1.2s; }
