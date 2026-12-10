@@ -10,3 +10,8 @@ deploy/*
 !deploy/vercel.json
 !deploy/.vercelignore
 !deploy/.gitignore
+
+# MTV AI-DLC tooling: stays on this machine, never pushed.
+.claude/
+.mtv-aidlc/
+.github/
